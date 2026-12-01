@@ -1,7 +1,7 @@
 From 7e8ed42891e23d92c4c676416a54789b76b80dad Mon Sep 17 00:00:00 2001
 From: je991707-star <je.991707@gmail.com>
 Date: Sat, 21 Nov 2026 12:44:19 +0800
-Subject: [PATCH 2/4] gtelwifi: accept gtel3g recovery in OTA assert
+Subject: [PATCH 2/5] gtelwifi: accept gtel3g recovery in OTA assert
 
 TWRP builds commonly used on SM-T560 are gtel3g (SM-T561) builds and
 report ro.product.device=gtel3g, which aborted install with E3004.

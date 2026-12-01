@@ -1,7 +1,7 @@
-From 04acfc117912e7c36ebf3d1ab7e0b58803e43e0c Mon Sep 17 00:00:00 2001
+From 0e5d554e93b5550d4f1ecf04a25cff672fdc07b4 Mon Sep 17 00:00:00 2001
 From: je991707-star <je.991707@gmail.com>
 Date: Sat, 21 Nov 2026 13:20:51 +0800
-Subject: [PATCH 2/2] scx35-common: switch bcmdhd firmware per
+Subject: [PATCH 2/3] scx35-common: switch bcmdhd firmware per
  hostapd/wpa_supplicant start
 
 No vendor Wi-Fi HAL is registered, so nothing switched to the AP

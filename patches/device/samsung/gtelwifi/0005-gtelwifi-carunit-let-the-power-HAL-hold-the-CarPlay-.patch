@@ -1,0 +1,40 @@
+From f69187207f70f72cdf713d130c872c1f20bf1d68 Mon Sep 17 00:00:00 2001
+From: je991707-star <je.991707@gmail.com>
+Date: Tue, 1 Dec 2026 21:54:10 +0800
+Subject: [PATCH 5/5] gtelwifi: carunit: let the power HAL hold the CarPlay
+ CPU/GPU floors
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I701d20d94a8fd2d793306c7d222cf8e508020ff3
+---
+ carunit/carunit.mk      | 4 ++++
+ carunit/init.carunit.rc | 5 ++---
+ 2 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/carunit/carunit.mk b/carunit/carunit.mk
+index 0574e97..d50dc69 100644
+--- a/carunit/carunit.mk
++++ b/carunit/carunit.mk
+@@ -7,3 +7,7 @@ PRODUCT_COPY_FILES += \
+     device/samsung/gtelwifi/carunit/init.carunit.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/init.carunit.rc
+ 
+ DEVICE_PACKAGE_OVERLAYS += device/samsung/gtelwifi/carunit/overlay
++
++# Power HAL pins 4 cores and max CPU/GPU floors while the screen is on.
++PRODUCT_PROPERTY_OVERRIDES += \
++    ro.vendor.power.carunit=true
+diff --git a/carunit/init.carunit.rc b/carunit/init.carunit.rc
+index 98419c7..0769986 100644
+--- a/carunit/init.carunit.rc
++++ b/carunit/init.carunit.rc
+@@ -1,5 +1,4 @@
+-# CarPlay video stalls for 1-2 s while the SPRD hotplug driver brings cores back up;
+-# keeping all four online and KSM off measured 25 fps / 134 ms worst gap vs 13 fps / 1.9 s.
++# KSM scanning competes with CarPlay decode for CPU; the screen-on CPU/GPU
++# floors are applied by the power HAL (ro.vendor.power.carunit).
+ on property:sys.boot_completed=1
+-    write /sys/devices/system/cpu/cpuhotplug/cpu_num_min_limit 4
+     write /sys/kernel/mm/ksm/run 0
+-- 
+2.17.1
+

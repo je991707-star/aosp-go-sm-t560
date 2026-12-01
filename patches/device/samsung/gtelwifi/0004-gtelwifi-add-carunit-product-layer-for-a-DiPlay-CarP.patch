@@ -1,7 +1,7 @@
 From a65b73dc710ad6b72297bee4a5b56d0deef57de9 Mon Sep 17 00:00:00 2001
 From: je991707-star <je.991707@gmail.com>
 Date: Tue, 1 Dec 2026 18:55:35 +0800
-Subject: [PATCH 4/4] gtelwifi: add carunit product layer for a DiPlay CarPlay
+Subject: [PATCH 4/5] gtelwifi: add carunit product layer for a DiPlay CarPlay
  screen
 
 - RemovePackages: drop apps a CarPlay screen never uses
