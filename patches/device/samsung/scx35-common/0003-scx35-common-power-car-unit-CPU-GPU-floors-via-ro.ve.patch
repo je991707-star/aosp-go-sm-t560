@@ -1,0 +1,96 @@
+From d512ad08fc270d11321be0e7d6f60f06ef0c0abc Mon Sep 17 00:00:00 2001
+From: je991707-star <je.991707@gmail.com>
+Date: Tue, 1 Dec 2026 21:54:10 +0800
+Subject: [PATCH 3/3] scx35-common: power: car-unit CPU/GPU floors via
+ ro.vendor.power.carunit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: I6a0eb870ee7520db08fd51f606bc868dee640697
+---
+ power/Android.bp    |  1 +
+ power/power_scx35.c | 29 +++++++++++++++++++++++++----
+ 2 files changed, 26 insertions(+), 4 deletions(-)
+
+diff --git a/power/Android.bp b/power/Android.bp
+index 441102c..beb9783 100644
+--- a/power/Android.bp
++++ b/power/Android.bp
+@@ -16,6 +16,7 @@ cc_binary {
+     ],
+ 
+     shared_libs: [
++        "libcutils",
+         "liblog",
+         "libdl",
+         "libutils",
+diff --git a/power/power_scx35.c b/power/power_scx35.c
+index 52608a4..f1cf4cc 100644
+--- a/power/power_scx35.c
++++ b/power/power_scx35.c
+@@ -34,6 +34,7 @@
+ 
+ #include <hardware/hardware.h>
+ #include <hardware/power.h>
++#include <cutils/properties.h>
+ 
+ /*
+  * POWER_HINT_SET_PROFILE was removed from hardware/power.h in Pie,
+@@ -48,6 +49,7 @@
+ #define CPU_SYSFS_PATH          "/sys/devices/system/cpu"
+ #define CPUFREQ_SYSFS_PATH      CPU_SYSFS_PATH "/cpufreq/"
+ #define CPU_MAX_FREQ_PATH       CPU_SYSFS_PATH "/cpu0/cpufreq/cpuinfo_max_freq"
++#define CPU_MIN_FREQ_PATH       CPU_SYSFS_PATH "/cpu0/cpufreq/cpuinfo_min_freq"
+ #define SCALING_GOVERNOR_PATH   CPU_SYSFS_PATH "/cpu0/cpufreq/scaling_governor"
+ #define SCALING_MAX_FREQ_PATH   CPU_SYSFS_PATH "/cpu0/cpufreq/scaling_max_freq"
+ #define SCALING_MIN_FREQ_PATH   CPU_SYSFS_PATH "/cpu0/cpufreq/scaling_min_freq"
+@@ -302,6 +304,27 @@ static void find_input_nodes(void) {
+ 	}
+ }
+ 
++static void set_interactive_floors(bool on)
++{
++	char freq[PARAM_MAXLEN];
++
++	/*
++	 * Car-unit builds pin all cores and the CPU/GPU floors to max while the
++	 * screen is on: CarPlay stalls whenever either clock has to ramp up.
++	 */
++	if (property_get_bool("ro.vendor.power.carunit", false)) {
++		if (sysfs_read(on ? CPU_MAX_FREQ_PATH : CPU_MIN_FREQ_PATH,
++					   freq, sizeof(freq)) == 0)
++			sysfs_write(SCALING_MIN_FREQ_PATH, freq);
++		sysfs_write(CPU_NUM_MIN_LIMIT_PATH, on ? "4" : "1");
++		sysfs_write(GPU_MIN_LIMIT_PATH, on ? "512000" : "-1");
++		return;
++	}
++
++	sysfs_write(CPU_NUM_MIN_LIMIT_PATH, on ? "2" : "1");
++	sysfs_write(GPU_MIN_LIMIT_PATH, on ? "256000" : "-1");
++}
++
+ /**********************************************************
+  *** INIT FUNCTIONS
+  **********************************************************/
+@@ -315,8 +338,7 @@ void power_init() {
+ 	find_input_nodes();
+ 
+ 	/* Start foreground operation with responsive CPU and GPU floors. */
+-	sysfs_write(CPU_NUM_MIN_LIMIT_PATH, "2");
+-	sysfs_write(GPU_MIN_LIMIT_PATH, "256000");
++	set_interactive_floors(true);
+ 
+ 	/*
+ 	 * SC8830 UI workloads are short and bursty. The stock interactive
+@@ -371,8 +393,7 @@ void power_set_interactive(int on) {
+ 	 * CPU floor follows the interactive state independently of the
+ 	 * touchscreen and panel brightness handling below.
+ 	 */
+-	sysfs_write(CPU_NUM_MIN_LIMIT_PATH, on ? "2" : "1");
+-	sysfs_write(GPU_MIN_LIMIT_PATH, on ? "256000" : "-1");
++	set_interactive_floors(on);
+ 
+ 	// Do not disable any input devices if the screen is on but we are in a non-interactive state
+ 	if (!on) {
+-- 
+2.17.1
+

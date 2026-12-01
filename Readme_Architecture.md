@@ -5,16 +5,17 @@
 - GitHub Releases：發佈 `make bacon` 產出的刷機包與 `.sha256` 校驗檔，tag 以刷機包日期命名。
 - `README.md`：GitHub 首頁說明（裝置、修改摘要、測試結果、已知限制、編譯與刷機步驟），細節連回本文件。
 - `CLAUDE.md`：專案規則（繁中回應、todo、更動須同步本文件並 commit）。
-- `AGENT.md`：執行環境（`distrobox enter aosp8`）、硬體限制（`-j6`、`ccache 30G`）、搜尋範圍與分階段目標。本機已移除原始碼樹、`out/`、`~/.ccache` 與 `aosp8` 容器，工作目錄只剩本倉庫追蹤的檔案；要再編譯須依 AGENT.md 的工具清單重建 Ubuntu 18.04 容器，再依 `patches/` 說明從零同步。
+- `AGENT.md`：執行環境（`distrobox enter aosp8`）、硬體限制（`-j6`、`ccache 30G`）、搜尋範圍與分階段目標。容器需以 `podman update --memory 11g` 限制記憶體（見 AGENT.md）。
 - `.gitignore`：白名單模式，忽略一切後只放行根目錄文件與 `.repo/local_manifests/`，原始碼樹、`out/`、`build.log`、`sync.log` 都不追蹤。
 - `.repo/local_manifests/gtelwifi.xml`：裝置相關倉庫清單（見下）。
-- `patches/<子倉庫路徑>/`：各子倉庫 `gtelwifi-go` 分支相對上游的修改，以 `git format-patch m/lineage-16.0..gtelwifi-go` 匯出（`device/samsung/gtelwifi` 3 個、`device/samsung/scx35-common` 2 個、`frameworks/opt/net/wifi` 1 個）。從零重建時：依「原始碼基底」`repo init`、放入 local manifest、`repo sync` 後，在各子倉庫執行 `repo start gtelwifi-go .` 與 `git am <根目錄>/patches/<子倉庫路徑>/*.patch`。子倉庫修改後需重新匯出 patch。
+- `patches/<子倉庫路徑>/`：各子倉庫 `gtelwifi-go` 分支相對上游的修改，以 `git format-patch m/lineage-16.0..gtelwifi-go` 匯出（`device/samsung/gtelwifi` 3 個、`device/samsung/scx35-common` 2 個、`frameworks/opt/net/wifi` 1 個）。`carunit` 分支的 `patches/` 改以 `m/lineage-16.0..carunit` 匯出（`device/samsung/gtelwifi` 5 個、`device/samsung/scx35-common` 3 個），另含 `kernel/samsung/gtel3g` 2 個（以 `d31c4fb3..carunit` 匯出），重建時這些子倉庫改用 `repo start carunit .`。從零重建時：依「原始碼基底」`repo init`、放入 local manifest、`repo sync` 後，在各子倉庫執行 `repo start gtelwifi-go .` 與 `git am <根目錄>/patches/<子倉庫路徑>/*.patch`。子倉庫修改後需重新匯出 patch。
 
 ## 原始碼基底
 - `repo init -u https://github.com/LineageOS/android.git -b lineage-16.0 --depth=1`（Android 9，AOSP tag `android-9.0.0_r46`）。
 - 編譯目標 `lineage_gtelwifi-userdebug`，產物為 `make bacon` 的刷機包。`vendor/lineage/bootanimation/Android.mk` 在 kati 階段要求主機有 ImageMagick（`mogrify`），缺少時直接中止。
 - `vendor/lineage/config/BoardConfigKernel.mk` 對內核編譯加上 `-j$(nproc)`（設備樹無法覆寫），編譯前需 `export OMP_NUM_THREADS=6` 讓 `nproc` 回報 6，維持 `-j6` 上限。
 - 子倉庫的修改放在 `repo start` 建立的 `gtelwifi-go` 分支（`device/samsung/gtelwifi`、`device/samsung/scx35-common`、`frameworks/opt/net/wifi`），避免 `repo sync` 覆蓋。
+- 車機版：本倉庫與 `device/samsung/gtelwifi`、`device/samsung/scx35-common` 另有 `carunit` 分支（從 `gtelwifi-go` 分出），`kernel/samsung/gtel3g` 的 `carunit` 分支從上游 `d31c4fb3` 分出，內容見「記憶體 / 輕量化策略」的車機版段落；`master` / `gtelwifi-go` 維持一般平板版。
 - `vendorsetup.sh` 在 `source build/envsetup.sh` 時會把設備樹 `patches/` 直接套用到 `frameworks/base`、`packages/providers/MediaProvider` 工作目錄（未 commit，屬上游設計，勿提交）。
 - `external/chromium-webview/prebuilt/*` 以 Git LFS 存放 `webview.apk`，容器須安裝 `git-lfs`；只對 `arm` 執行過 `git lfs pull`（裝置為 32-bit ARM），其餘架構保留 LFS 指標檔。
 
@@ -44,6 +45,14 @@
 - `scx35-common/common.mk` 設定 `ro.config.low_ram=false`、`ro.statsd.enable=false`，並以 `PRODUCT_ALWAYS_PREOPT_EXTRACTED_APK`、`PRODUCT_ART_TARGET_INCLUDE_DEBUG_BUILD := false`、`PRODUCT_MINIMIZE_JAVA_DEBUG_INFO` 縮小 ART 佔用；dalvik heap 用 `tablet-7in-hdpi-1024-dalvik-heap.mk`，另有 zram（`swap.rc`）。
 - **不繼承 `go_defaults.mk`**：上游 `d2df462` 已移除 `go_defaults_512.mk`（Go 的 LMK/ART/dexopt 政策針對 512MB 機種），`71f291b` 為保留傳統多工畫面而覆寫 low_ram。Android 9 中 `low_ram=true` 另會讓 `NotificationManagerService` 停用第三方通知監聽/管理服務（`canUseManagedServices`）、Settings 隱藏特殊存取權項目並改用 Go 版多工畫面；它不會隱藏熱點選單（Wi-Fi 服務只用來縮小 log 緩衝）。
 - 輕量化改由：無 GApps + `lineage_gtelwifi.mk` 繼承 `common_mini_tablet_wifionly.mk`（相較 full 版去掉 Recorder 與字典 overlay）。
+- 車機版（`carunit` 分支）：`lineage_gtelwifi.mk` 再繼承 `gtelwifi/carunit/carunit.mk`，目錄由 `carunit/Android.mk`（`all-subdir-makefiles`）載入子模組：
+  - `RemovePackages`：以 `LOCAL_OVERRIDES_PACKAGES` 從產品中拿掉郵件、日曆、時鐘、聯絡人、相機、瀏覽器、音樂、圖庫、更新程式、天氣、列印外掛、桌布選擇器、螢幕保護、CTS shim、瀏海模擬 overlay 等。刻意保留 `LineageSetupWizard`（負責寫入 device_provisioned）、`PrintSpooler` 與 `MmsService` / `WAPPushManager` / `SimAppDialog`（框架直接綁定）。
+  - `DiPlaySetup`（platform 簽章，`org.gtelwifi.diplaysetup`）：在 `BOOT_COMPLETED` 與 `com.shihab.diplay` 的 `PACKAGE_ADDED` / `PACKAGE_REPLACED` 時，確認簽章憑證 SHA-256 為官方 Release 的 `87b38b12…a363`（以 `apksigner verify --print-certs` 取得）後，授予 DiPlay 有要求的定位、麥克風、儲存空間執行期權限，並把 `SYSTEM_ALERT_WINDOW`、`GET_USAGE_STATS`、`WRITE_SETTINGS` app op 設為允許。Android 9 的 `default-permissions` 只對系統 App 生效，使用者自行安裝的 DiPlay 需要這個接收器。ROM 不內含 DiPlay APK，也不替它開啟無障礙服務（方向盤按鍵、USB 自動確認，平板用不到）。
+  - `init.carunit.rc`（`/system/etc/init/`）：`sys.boot_completed=1` 後把 `ksm/run` 設為 0。
+  - `ro.vendor.power.carunit=true`：電源 HAL（`device/samsung/scx35-common/power/power_scx35.c` 的 `set_interactive_floors()`，`power_init` 與 `power_set_interactive` 共用）亮屏時把 `cpuhotplug/cpu_num_min_limit` 設 4、`cpu0/cpufreq/scaling_min_freq` 設為 `cpuinfo_max_freq`（1.536GHz，四核共用 policy）、`/sys/power/gpufreq_min_limit` 設 512000（GPU 最高頻）；關屏恢復 1 核、`cpuinfo_min_freq`、`-1`。未設此屬性時維持一般版的 2 核 / 256000。必須由 HAL 寫入，因為 HAL 每次亮滅屏都會覆寫這些節點，寫在 init rc 會在第一次關屏後失效。實測：SPRD 熱插拔平常只留 1 核，CarPlay 影像圖層 13～20 fps、最長間隔 1～2 秒；4 核常駐後 25 fps、134 ms；再鎖 CPU/GPU 最低頻後超過 50 ms 的間隔由每 20 秒約 20 次降到 6～8 次，畫面持續變動時可達 48 fps、最長 70 ms（CarPlay 只在畫面變動時送幀，fps 隨內容浮動）。
+  - `carunit/overlay`：SettingsProvider 預設視窗與轉場動畫 0.5 倍。
+  - 充電（`kernel/samsung/gtel3g/drivers/battery/smb358_charger.c`）：MUIC（sm5504）只看 D+/D−，USB-C 充電頭經 C 轉 Micro 線時 D+/D− 開路，被判為 SDP（`POWER_SUPPLY_TYPE_USB`），原廠讓 smb358 走 USB5 模式（`COMMAND_B=0x02`，硬體 500 mA）、dts 表輸入 550／充電 500 mA。`smb358_charger_function_control()` 對 USB 改用高電流模式（`0x03`），輸入與充電電流都設 `SMB358_SDP_CURRENT`（1500 mA）；AICL 仍開啟，來源電壓下垂時自動降流。dts 表的 USB 欄位不改，因為 SIOP 與 `BATT_TEST_CHARGE_CURRENT` 以它為下限；溫度與 swelling 降流路徑不受影響。gtelwifi 各版 dts 的 `battery,cable_check_type` 由 5 改為 4（去掉 `SEC_BATTERY_CABLE_CHECK_NOUSBCHARGE`）：原設定讓 `sec_battery` 在 USB 來源時把狀態回報為 Discharging，而 `sprd27x3_fuelgauge4samsung.c` 的 `sprdbat_update_capacty()` 在 Discharging 分支只允許電量下降，充電時顯示電量不會上升，EOC 後 FGU 已校正為 100% 也傳不上去；改後走 Charging 分支，每 60 秒最多上升 1%。FGU 開機沿用 RTC 暫存的電量（`sprdfgu_rtc_reg_read()`），只在 OCV ≥ `ocv_table` 首項（4320 mV）、充電晶片 EOC 或低電壓時重新校正。
+- 畫面合成：CarPlay 時 `SurfaceView`（影像）與 DiPlay 視窗兩層都被 HWC 標為 Client，由 Mali-400 以 GLES 旋轉合成（面板原生 800×1280 直向）。`hardware/sprd/hwcomposer/sc8830` 編譯時啟用 GSP（`PROCESS_VIDEO_USE_GSP`）與 `OVERLAY_COMPOSER_GPU`，可設 `debug.hwc.info=1` 由 `SPRDHWComposer` log 看各層被拒絕的原因。CarPlay 時 DiPlay 視窗是蓋在影像上的全螢幕 RGB 圖層，而核心 GSP 驅動（`kernel/samsung/gtel3g/drivers/media/sprd_gsp/gsp_drv.c`）對 tshark（SC7730）回報 `blend_video_with_OSD=0`、`max_layer_cnt_with_video=1`，HWC 因此改走 OVC，又因非受保護影片（未定義 `SPRD_ALLOW_NONPROTECTED_OVC`）整組退回 SurfaceFlinger；影像解碼走硬體 `OMX.sprd.h264.decoder`。
 
 ## Wi-Fi / SoftAP
 - `BoardConfig.mk`：`BOARD_WLAN_DEVICE := bcmdhd`、`BOARD_WLAN_DEVICE_REV := bcm4343`、wpa_supplicant/hostapd 皆 NL80211 + `lib_driver_cmd_bcmdhd`，STA/AP 韌體路徑 `/vendor/etc/wifi/bcmdhd_{sta,apsta}.bin`，切換參數 `/sys/module/dhd/parameters/firmware_path`。

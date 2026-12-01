@@ -25,6 +25,10 @@
   ```bash
   make -j4 bacon 2>&1 | tee build.log
   ```
+- **容器記憶體上限**：`-j6` 編譯 LLVM 時曾把宿主機記憶體耗盡，zram 換頁讓整台主機卡死（沒有 OOM kill）。重建容器後先限制記憶體，讓記憶體不足只會終止容器內的編譯：
+  ```bash
+  podman start aosp8 && podman update --memory 11g --memory-swap 13g aosp8
+  ```
 
 ## 3. 程式碼搜尋範圍與 Git 安全規範（配合 `CLAUDE.md`）
 - **切勿掃描整個 LineageOS 原始碼樹**（包含數十萬個檔案，極易超時或耗盡上下文）。僅搜尋與修改以下目錄：

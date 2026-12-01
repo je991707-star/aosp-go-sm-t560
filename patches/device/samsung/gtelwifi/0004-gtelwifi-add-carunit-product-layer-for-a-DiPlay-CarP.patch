@@ -1,0 +1,254 @@
+From a65b73dc710ad6b72297bee4a5b56d0deef57de9 Mon Sep 17 00:00:00 2001
+From: je991707-star <je.991707@gmail.com>
+Date: Tue, 1 Dec 2026 18:55:35 +0800
+Subject: [PATCH 4/5] gtelwifi: add carunit product layer for a DiPlay CarPlay
+ screen
+
+- RemovePackages: drop apps a CarPlay screen never uses
+- DiPlaySetup: pre-grant permissions to the officially signed DiPlay
+- init.carunit.rc: keep 4 cores online and KSM off after boot
+- halve default window/transition animations
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Ied13785d4548907ca0b986ad2a993d7309dbd942
+---
+ carunit/Android.mk                            |  1 +
+ carunit/DiPlaySetup/Android.mk                | 10 +++
+ carunit/DiPlaySetup/AndroidManifest.xml       | 22 +++++
+ .../gtelwifi/diplaysetup/SetupReceiver.java   | 81 +++++++++++++++++++
+ carunit/RemovePackages/Android.mk             | 23 ++++++
+ carunit/carunit.mk                            |  9 +++
+ carunit/init.carunit.rc                       |  5 ++
+ .../SettingsProvider/res/values/defaults.xml  |  6 ++
+ lineage_gtelwifi.mk                           |  2 +
+ 9 files changed, 159 insertions(+)
+ create mode 100644 carunit/Android.mk
+ create mode 100644 carunit/DiPlaySetup/Android.mk
+ create mode 100644 carunit/DiPlaySetup/AndroidManifest.xml
+ create mode 100644 carunit/DiPlaySetup/src/org/gtelwifi/diplaysetup/SetupReceiver.java
+ create mode 100644 carunit/RemovePackages/Android.mk
+ create mode 100644 carunit/carunit.mk
+ create mode 100644 carunit/init.carunit.rc
+ create mode 100644 carunit/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
+
+diff --git a/carunit/Android.mk b/carunit/Android.mk
+new file mode 100644
+index 0000000..5053e7d
+--- /dev/null
++++ b/carunit/Android.mk
+@@ -0,0 +1 @@
++include $(call all-subdir-makefiles)
+diff --git a/carunit/DiPlaySetup/Android.mk b/carunit/DiPlaySetup/Android.mk
+new file mode 100644
+index 0000000..5ea2f7b
+--- /dev/null
++++ b/carunit/DiPlaySetup/Android.mk
+@@ -0,0 +1,10 @@
++LOCAL_PATH := $(call my-dir)
++
++include $(CLEAR_VARS)
++LOCAL_PACKAGE_NAME := DiPlaySetup
++LOCAL_SRC_FILES := $(call all-java-files-under, src)
++# Platform signature grants GRANT_RUNTIME_PERMISSIONS / MANAGE_APP_OPS_MODES without a privapp whitelist.
++LOCAL_CERTIFICATE := platform
++LOCAL_PRIVATE_PLATFORM_APIS := true
++LOCAL_PROGUARD_ENABLED := disabled
++include $(BUILD_PACKAGE)
+diff --git a/carunit/DiPlaySetup/AndroidManifest.xml b/carunit/DiPlaySetup/AndroidManifest.xml
+new file mode 100644
+index 0000000..dba2027
+--- /dev/null
++++ b/carunit/DiPlaySetup/AndroidManifest.xml
+@@ -0,0 +1,22 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="org.gtelwifi.diplaysetup">
++
++    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
++    <uses-permission android:name="android.permission.GRANT_RUNTIME_PERMISSIONS" />
++    <uses-permission android:name="android.permission.MANAGE_APP_OPS_MODES" />
++    <uses-permission android:name="android.permission.UPDATE_APP_OPS_STATS" />
++
++    <application android:label="DiPlay Setup" android:persistent="false">
++        <receiver android:name=".SetupReceiver" android:exported="true">
++            <intent-filter>
++                <action android:name="android.intent.action.BOOT_COMPLETED" />
++            </intent-filter>
++            <intent-filter>
++                <action android:name="android.intent.action.PACKAGE_ADDED" />
++                <action android:name="android.intent.action.PACKAGE_REPLACED" />
++                <data android:scheme="package" android:ssp="com.shihab.diplay" />
++            </intent-filter>
++        </receiver>
++    </application>
++</manifest>
+diff --git a/carunit/DiPlaySetup/src/org/gtelwifi/diplaysetup/SetupReceiver.java b/carunit/DiPlaySetup/src/org/gtelwifi/diplaysetup/SetupReceiver.java
+new file mode 100644
+index 0000000..edaf3e6
+--- /dev/null
++++ b/carunit/DiPlaySetup/src/org/gtelwifi/diplaysetup/SetupReceiver.java
+@@ -0,0 +1,81 @@
++package org.gtelwifi.diplaysetup;
++
++import android.app.AppOpsManager;
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.pm.PackageInfo;
++import android.content.pm.PackageManager;
++import android.content.pm.Signature;
++import android.os.Process;
++import android.util.Log;
++
++import java.security.MessageDigest;
++import java.util.Arrays;
++import java.util.List;
++
++/** Pre-grants what DiPlay asks for on first launch, but only to the official signed build. */
++public class SetupReceiver extends BroadcastReceiver {
++    private static final String TAG = "DiPlaySetup";
++    static final String PKG = "com.shihab.diplay";
++    // SHA-256 of the signing certificate of the official releases (github.com/shihabal3amri/DiPlay).
++    static final String CERT_SHA256 =
++            "87b38b12788dcb202a961215f2572e30ec2dc9d8ef4bc070d05f77e49291a363";
++
++    private static final List<String> RUNTIME_PERMS = Arrays.asList(
++            "android.permission.ACCESS_FINE_LOCATION",
++            "android.permission.ACCESS_COARSE_LOCATION",
++            "android.permission.RECORD_AUDIO",
++            "android.permission.READ_EXTERNAL_STORAGE",
++            "android.permission.WRITE_EXTERNAL_STORAGE");
++
++    private static final int[] APP_OPS = {
++            AppOpsManager.OP_SYSTEM_ALERT_WINDOW,
++            AppOpsManager.OP_GET_USAGE_STATS,
++            AppOpsManager.OP_WRITE_SETTINGS,
++    };
++
++    @Override
++    public void onReceive(Context context, Intent intent) {
++        PackageManager pm = context.getPackageManager();
++        PackageInfo info;
++        try {
++            info = pm.getPackageInfo(PKG,
++                    PackageManager.GET_SIGNATURES | PackageManager.GET_PERMISSIONS);
++        } catch (PackageManager.NameNotFoundException e) {
++            return; // not installed
++        }
++        if (!isOfficial(info.signatures)) {
++            Log.w(TAG, PKG + " is not signed with the official key, skipping");
++            return;
++        }
++        List<String> requested = info.requestedPermissions == null
++                ? Arrays.<String>asList() : Arrays.asList(info.requestedPermissions);
++        for (String perm : RUNTIME_PERMS) {
++            if (!requested.contains(perm)) continue;
++            try {
++                pm.grantRuntimePermission(PKG, perm, Process.myUserHandle());
++            } catch (RuntimeException e) {
++                Log.w(TAG, "grant " + perm + " failed", e);
++            }
++        }
++        AppOpsManager appOps = context.getSystemService(AppOpsManager.class);
++        int uid = info.applicationInfo.uid;
++        for (int op : APP_OPS) {
++            appOps.setMode(op, uid, PKG, AppOpsManager.MODE_ALLOWED);
++        }
++        Log.i(TAG, "granted DiPlay permissions (uid " + uid + ")");
++    }
++
++    static boolean isOfficial(Signature[] sigs) {
++        if (sigs == null || sigs.length != 1) return false;
++        try {
++            byte[] d = MessageDigest.getInstance("SHA-256").digest(sigs[0].toByteArray());
++            StringBuilder hex = new StringBuilder();
++            for (byte b : d) hex.append(String.format("%02x", b));
++            return CERT_SHA256.equals(hex.toString());
++        } catch (Exception e) {
++            return false;
++        }
++    }
++}
+diff --git a/carunit/RemovePackages/Android.mk b/carunit/RemovePackages/Android.mk
+new file mode 100644
+index 0000000..6ea4d5c
+--- /dev/null
++++ b/carunit/RemovePackages/Android.mk
+@@ -0,0 +1,23 @@
++LOCAL_PATH := $(call my-dir)
++
++# Drops apps a CarPlay screen never uses. Kept on purpose: LineageSetupWizard (provisioning),
++# PrintSpooler and the telephony helpers (MmsService, WAPPushManager, SimAppDialog), which the
++# framework binds to directly.
++include $(CLEAR_VARS)
++LOCAL_MODULE := RemovePackages
++LOCAL_MODULE_CLASS := APPS
++LOCAL_MODULE_TAGS := optional
++LOCAL_OVERRIDES_PACKAGES := \
++    AudioFX Backgrounds BackupRestoreConfirmation BasicDreams BookmarkProvider \
++    BuiltInPrintService Calendar CalendarProvider CompanionDeviceManager Contacts \
++    CtsShimPrebuilt CtsShimPrivPrebuilt DeskClock Development \
++    DisplayCutoutEmulationCornerOverlay DisplayCutoutEmulationDoubleOverlay \
++    DisplayCutoutEmulationTallOverlay DownloadProviderUi EasterEgg Eleven Email \
++    ExactCalculator Exchange2 Gallery2 HTMLViewer Jelly LiveWallpapersPicker LockClock \
++    OneTimeInitializer PhotoTable PrintRecommendationService Profiles SharedStorageBackup \
++    Snap StatementService StorageManager Traceur Updater WallpaperBackup WallpaperCropper \
++    WeatherProvider
++LOCAL_UNINSTALLABLE_MODULE := true
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_SRC_FILES := /dev/null
++include $(BUILD_PREBUILT)
+diff --git a/carunit/carunit.mk b/carunit/carunit.mk
+new file mode 100644
+index 0000000..0574e97
+--- /dev/null
++++ b/carunit/carunit.mk
+@@ -0,0 +1,9 @@
++# Car-unit build: DiPlay CarPlay screen with a trimmed app set.
++PRODUCT_PACKAGES += \
++    DiPlaySetup \
++    RemovePackages
++
++PRODUCT_COPY_FILES += \
++    device/samsung/gtelwifi/carunit/init.carunit.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/init.carunit.rc
++
++DEVICE_PACKAGE_OVERLAYS += device/samsung/gtelwifi/carunit/overlay
+diff --git a/carunit/init.carunit.rc b/carunit/init.carunit.rc
+new file mode 100644
+index 0000000..98419c7
+--- /dev/null
++++ b/carunit/init.carunit.rc
+@@ -0,0 +1,5 @@
++# CarPlay video stalls for 1-2 s while the SPRD hotplug driver brings cores back up;
++# keeping all four online and KSM off measured 25 fps / 134 ms worst gap vs 13 fps / 1.9 s.
++on property:sys.boot_completed=1
++    write /sys/devices/system/cpu/cpuhotplug/cpu_num_min_limit 4
++    write /sys/kernel/mm/ksm/run 0
+diff --git a/carunit/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml b/carunit/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
+new file mode 100644
+index 0000000..e2c0b8b
+--- /dev/null
++++ b/carunit/overlay/frameworks/base/packages/SettingsProvider/res/values/defaults.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Half-length UI animations -->
++    <fraction name="def_window_animation_scale">50%</fraction>
++    <fraction name="def_window_transition_scale">50%</fraction>
++</resources>
+diff --git a/lineage_gtelwifi.mk b/lineage_gtelwifi.mk
+index cdc7d79..2bc3137 100644
+--- a/lineage_gtelwifi.mk
++++ b/lineage_gtelwifi.mk
+@@ -9,6 +9,8 @@ $(call inherit-product, vendor/lineage/config/common_mini_tablet_wifionly.mk)
+ # Inherit device configuration
+ $(call inherit-product, device/samsung/gtelwifi/gtelwifi.mk)
+ 
++$(call inherit-product, device/samsung/gtelwifi/carunit/carunit.mk)
++
+ ## Device identifier. This must come after all inclusions
+ PRODUCT_DEVICE := gtelwifi
+ PRODUCT_NAME := lineage_gtelwifi
+-- 
+2.17.1
+

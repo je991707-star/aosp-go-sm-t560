@@ -1,0 +1,129 @@
+From 57aa15fe7e204790ee09154c69e55f6d732843f0 Mon Sep 17 00:00:00 2001
+From: je991707-star <je.991707@gmail.com>
+Date: Tue, 1 Dec 2026 23:56:26 +0800
+Subject: [PATCH 2/2] gtelwifi: dts: report Charging on USB sources
+
+With SEC_BATTERY_CABLE_CHECK_NOUSBCHARGE the battery status reads
+Discharging on SDP, and the SPRD capacity smoothing never lets the SOC
+rise or reach 100% on EOC.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Change-Id: Iafb06c4dfe84e134a8232e756c6c61d38c44188f
+---
+ arch/arm/boot/dts/sprd-scx35_gtelwifi_rev02.dts | 2 +-
+ arch/arm/boot/dts/sprd-scx35_gtelwifi_rev03.dts | 2 +-
+ arch/arm/boot/dts/sprd-scx35_gtelwifi_rev04.dts | 2 +-
+ arch/arm/boot/dts/sprd-scx35_gtelwifi_rev05.dts | 2 +-
+ arch/arm/boot/dts/sprd-scx35_gtelwifi_rev06.dts | 2 +-
+ arch/arm/boot/dts/sprd-scx35_gtelwifi_rev09.dts | 2 +-
+ arch/arm/boot/dts/sprd-scx35_gtelwifi_rev10.dts | 2 +-
+ arch/arm/boot/dts/sprd-scx35_gtelwifi_rev11.dts | 2 +-
+ 8 files changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev02.dts b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev02.dts
+index 7e51a237..ebe34549 100755
+--- a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev02.dts
++++ b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev02.dts
+@@ -254,7 +254,7 @@
+ 
+ 		battery,adc_check_count = <5>;
+ 
+-		battery,cable_check_type = <5>; /* SEC_BATTERY_CABLE_CHECK_PSY */
++		battery,cable_check_type = <4>; /* SEC_BATTERY_CABLE_CHECK_PSY (no NOUSBCHARGE: USB sources report Charging) */
+ 		battery,cable_source_type = <3>; /* SEC_BATTERY_CABLE_SOURCE_EXTERNAL */
+ 		battery,event_waiting_time = <600>;
+ 		battery,polling_type = <1>; /* SEC_BATTERY_MONITOR_ALARM */
+diff --git a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev03.dts b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev03.dts
+index 93a1ab70..efbac654 100755
+--- a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev03.dts
++++ b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev03.dts
+@@ -254,7 +254,7 @@
+ 
+ 		battery,adc_check_count = <5>;
+ 
+-		battery,cable_check_type = <5>; /* SEC_BATTERY_CABLE_CHECK_PSY */
++		battery,cable_check_type = <4>; /* SEC_BATTERY_CABLE_CHECK_PSY (no NOUSBCHARGE: USB sources report Charging) */
+ 		battery,cable_source_type = <3>; /* SEC_BATTERY_CABLE_SOURCE_EXTERNAL */
+ 		battery,event_waiting_time = <600>;
+ 		battery,polling_type = <1>; /* SEC_BATTERY_MONITOR_ALARM */
+diff --git a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev04.dts b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev04.dts
+index 03bb7f98..6f4d4600 100755
+--- a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev04.dts
++++ b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev04.dts
+@@ -254,7 +254,7 @@
+ 
+ 		battery,adc_check_count = <5>;
+ 
+-		battery,cable_check_type = <5>; /* SEC_BATTERY_CABLE_CHECK_PSY */
++		battery,cable_check_type = <4>; /* SEC_BATTERY_CABLE_CHECK_PSY (no NOUSBCHARGE: USB sources report Charging) */
+ 		battery,cable_source_type = <3>; /* SEC_BATTERY_CABLE_SOURCE_EXTERNAL */
+ 		battery,event_waiting_time = <600>;
+ 		battery,polling_type = <1>; /* SEC_BATTERY_MONITOR_ALARM */
+diff --git a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev05.dts b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev05.dts
+index 82712a80..41f4369f 100755
+--- a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev05.dts
++++ b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev05.dts
+@@ -254,7 +254,7 @@
+ 
+ 		battery,adc_check_count = <5>;
+ 
+-		battery,cable_check_type = <5>; /* SEC_BATTERY_CABLE_CHECK_PSY */
++		battery,cable_check_type = <4>; /* SEC_BATTERY_CABLE_CHECK_PSY (no NOUSBCHARGE: USB sources report Charging) */
+ 		battery,cable_source_type = <3>; /* SEC_BATTERY_CABLE_SOURCE_EXTERNAL */
+ 		battery,event_waiting_time = <600>;
+ 		battery,polling_type = <1>; /* SEC_BATTERY_MONITOR_ALARM */
+diff --git a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev06.dts b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev06.dts
+index 9eb53710..9bbdbae9 100755
+--- a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev06.dts
++++ b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev06.dts
+@@ -254,7 +254,7 @@
+ 
+ 		battery,adc_check_count = <5>;
+ 
+-		battery,cable_check_type = <5>; /* SEC_BATTERY_CABLE_CHECK_PSY */
++		battery,cable_check_type = <4>; /* SEC_BATTERY_CABLE_CHECK_PSY (no NOUSBCHARGE: USB sources report Charging) */
+ 		battery,cable_source_type = <3>; /* SEC_BATTERY_CABLE_SOURCE_EXTERNAL */
+ 		battery,event_waiting_time = <600>;
+ 		battery,polling_type = <1>; /* SEC_BATTERY_MONITOR_ALARM */
+diff --git a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev09.dts b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev09.dts
+index 21fa562f..46098013 100755
+--- a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev09.dts
++++ b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev09.dts
+@@ -254,7 +254,7 @@
+ 
+ 		battery,adc_check_count = <5>;
+ 
+-		battery,cable_check_type = <5>; /* SEC_BATTERY_CABLE_CHECK_PSY */
++		battery,cable_check_type = <4>; /* SEC_BATTERY_CABLE_CHECK_PSY (no NOUSBCHARGE: USB sources report Charging) */
+ 		battery,cable_source_type = <3>; /* SEC_BATTERY_CABLE_SOURCE_EXTERNAL */
+ 		battery,event_waiting_time = <600>;
+ 		battery,polling_type = <1>; /* SEC_BATTERY_MONITOR_ALARM */
+diff --git a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev10.dts b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev10.dts
+index 67249991..89b76ceb 100755
+--- a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev10.dts
++++ b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev10.dts
+@@ -254,7 +254,7 @@
+ 
+ 		battery,adc_check_count = <5>;
+ 
+-		battery,cable_check_type = <5>; /* SEC_BATTERY_CABLE_CHECK_PSY */
++		battery,cable_check_type = <4>; /* SEC_BATTERY_CABLE_CHECK_PSY (no NOUSBCHARGE: USB sources report Charging) */
+ 		battery,cable_source_type = <3>; /* SEC_BATTERY_CABLE_SOURCE_EXTERNAL */
+ 		battery,event_waiting_time = <600>;
+ 		battery,polling_type = <1>; /* SEC_BATTERY_MONITOR_ALARM */
+diff --git a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev11.dts b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev11.dts
+index c03c8d93..4549b3b3 100755
+--- a/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev11.dts
++++ b/arch/arm/boot/dts/sprd-scx35_gtelwifi_rev11.dts
+@@ -254,7 +254,7 @@
+ 
+ 		battery,adc_check_count = <5>;
+ 
+-		battery,cable_check_type = <5>; /* SEC_BATTERY_CABLE_CHECK_PSY */
++		battery,cable_check_type = <4>; /* SEC_BATTERY_CABLE_CHECK_PSY (no NOUSBCHARGE: USB sources report Charging) */
+ 		battery,cable_source_type = <3>; /* SEC_BATTERY_CABLE_SOURCE_EXTERNAL */
+ 		battery,event_waiting_time = <600>;
+ 		battery,polling_type = <1>; /* SEC_BATTERY_MONITOR_ALARM */
+-- 
+2.17.1
+
