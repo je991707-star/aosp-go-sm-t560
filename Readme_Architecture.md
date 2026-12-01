@@ -15,6 +15,7 @@
 - 編譯目標 `lineage_gtelwifi-userdebug`，產物為 `make bacon` 的刷機包。`vendor/lineage/bootanimation/Android.mk` 在 kati 階段要求主機有 ImageMagick（`mogrify`），缺少時直接中止。
 - `vendor/lineage/config/BoardConfigKernel.mk` 對內核編譯加上 `-j$(nproc)`（設備樹無法覆寫），編譯前需 `export OMP_NUM_THREADS=6` 讓 `nproc` 回報 6，維持 `-j6` 上限。
 - 子倉庫的修改放在 `repo start` 建立的 `gtelwifi-go` 分支（`device/samsung/gtelwifi`、`device/samsung/scx35-common`、`frameworks/opt/net/wifi`），避免 `repo sync` 覆蓋。
+- 車機版：本倉庫與 `device/samsung/gtelwifi` 另有 `carunit` 分支（從 `gtelwifi-go` 分出），內容見「記憶體 / 輕量化策略」的車機版段落；`master` / `gtelwifi-go` 維持一般平板版。
 - `vendorsetup.sh` 在 `source build/envsetup.sh` 時會把設備樹 `patches/` 直接套用到 `frameworks/base`、`packages/providers/MediaProvider` 工作目錄（未 commit，屬上游設計，勿提交）。
 - `external/chromium-webview/prebuilt/*` 以 Git LFS 存放 `webview.apk`，容器須安裝 `git-lfs`；只對 `arm` 執行過 `git lfs pull`（裝置為 32-bit ARM），其餘架構保留 LFS 指標檔。
 
@@ -44,6 +45,12 @@
 - `scx35-common/common.mk` 設定 `ro.config.low_ram=false`、`ro.statsd.enable=false`，並以 `PRODUCT_ALWAYS_PREOPT_EXTRACTED_APK`、`PRODUCT_ART_TARGET_INCLUDE_DEBUG_BUILD := false`、`PRODUCT_MINIMIZE_JAVA_DEBUG_INFO` 縮小 ART 佔用；dalvik heap 用 `tablet-7in-hdpi-1024-dalvik-heap.mk`，另有 zram（`swap.rc`）。
 - **不繼承 `go_defaults.mk`**：上游 `d2df462` 已移除 `go_defaults_512.mk`（Go 的 LMK/ART/dexopt 政策針對 512MB 機種），`71f291b` 為保留傳統多工畫面而覆寫 low_ram。Android 9 中 `low_ram=true` 另會讓 `NotificationManagerService` 停用第三方通知監聽/管理服務（`canUseManagedServices`）、Settings 隱藏特殊存取權項目並改用 Go 版多工畫面；它不會隱藏熱點選單（Wi-Fi 服務只用來縮小 log 緩衝）。
 - 輕量化改由：無 GApps + `lineage_gtelwifi.mk` 繼承 `common_mini_tablet_wifionly.mk`（相較 full 版去掉 Recorder 與字典 overlay）。
+- 車機版（`carunit` 分支）：`lineage_gtelwifi.mk` 再繼承 `gtelwifi/carunit/carunit.mk`，目錄由 `carunit/Android.mk`（`all-subdir-makefiles`）載入子模組：
+  - `RemovePackages`：以 `LOCAL_OVERRIDES_PACKAGES` 從產品中拿掉郵件、日曆、時鐘、聯絡人、相機、瀏覽器、音樂、圖庫、更新程式、天氣、列印外掛、桌布選擇器、螢幕保護、CTS shim、瀏海模擬 overlay 等。刻意保留 `LineageSetupWizard`（負責寫入 device_provisioned）、`PrintSpooler` 與 `MmsService` / `WAPPushManager` / `SimAppDialog`（框架直接綁定）。
+  - `DiPlaySetup`（platform 簽章，`org.gtelwifi.diplaysetup`）：在 `BOOT_COMPLETED` 與 `com.shihab.diplay` 的 `PACKAGE_ADDED` / `PACKAGE_REPLACED` 時，確認簽章憑證 SHA-256 為官方 Release 的 `87b38b12…a363`（以 `apksigner verify --print-certs` 取得）後，授予 DiPlay 有要求的定位、麥克風、儲存空間執行期權限，並把 `SYSTEM_ALERT_WINDOW`、`GET_USAGE_STATS`、`WRITE_SETTINGS` app op 設為允許。Android 9 的 `default-permissions` 只對系統 App 生效，使用者自行安裝的 DiPlay 需要這個接收器。ROM 不內含 DiPlay APK，也不替它開啟無障礙服務（方向盤按鍵、USB 自動確認，平板用不到）。
+  - `init.carunit.rc`（`/system/etc/init/`）：`sys.boot_completed=1` 後把 `cpuhotplug/cpu_num_min_limit` 設為 4、`ksm/run` 設為 0。SPRD 熱插拔平常只留 1 核，CarPlay 串流中重新上線核心會讓影像停頓；實測 CarPlay 影像圖層 13～20 fps、最長間隔 1～2 秒，改為 25 fps、134 ms。
+  - `carunit/overlay`：SettingsProvider 預設視窗與轉場動畫 0.5 倍。
+- 畫面合成：CarPlay 時 `SurfaceView`（影像）與 DiPlay 視窗兩層都被 HWC 標為 Client，由 Mali-400 以 GLES 旋轉合成（面板原生 800×1280 直向）。`hardware/sprd/hwcomposer/sc8830` 編譯時啟用 GSP（`PROCESS_VIDEO_USE_GSP`）與 `OVERLAY_COMPOSER_GPU`，可設 `debug.hwc.info=1` 由 `SPRDHWComposer` log 看各層被拒絕的原因。
 
 ## Wi-Fi / SoftAP
 - `BoardConfig.mk`：`BOARD_WLAN_DEVICE := bcmdhd`、`BOARD_WLAN_DEVICE_REV := bcm4343`、wpa_supplicant/hostapd 皆 NL80211 + `lib_driver_cmd_bcmdhd`，STA/AP 韌體路徑 `/vendor/etc/wifi/bcmdhd_{sta,apsta}.bin`，切換參數 `/sys/module/dhd/parameters/firmware_path`。

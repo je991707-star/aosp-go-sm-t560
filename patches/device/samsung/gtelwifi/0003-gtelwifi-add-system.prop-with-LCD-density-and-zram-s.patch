@@ -1,7 +1,7 @@
-From 1413fe5808c750a86601a835278d011f72cb42e8 Mon Sep 17 00:00:00 2001
+From 5cf009b344037743e811b78bcba48f1b550c935a Mon Sep 17 00:00:00 2001
 From: je991707-star <je.991707@gmail.com>
 Date: Sat, 21 Nov 2026 13:01:07 +0800
-Subject: [PATCH 3/3] gtelwifi: add system.prop with LCD density and zram
+Subject: [PATCH 3/4] gtelwifi: add system.prop with LCD density and zram
  settings
 
 Without ro.sf.lcd_density SurfaceFlinger used the bogus HWC DPI (20320),
