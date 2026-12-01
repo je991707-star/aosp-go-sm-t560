@@ -8,14 +8,14 @@
 - `AGENT.md`：執行環境（`distrobox enter aosp8`）、硬體限制（`-j6`、`ccache 30G`）、搜尋範圍與分階段目標。容器需以 `podman update --memory 11g` 限制記憶體（見 AGENT.md）。
 - `.gitignore`：白名單模式，忽略一切後只放行根目錄文件與 `.repo/local_manifests/`，原始碼樹、`out/`、`build.log`、`sync.log` 都不追蹤。
 - `.repo/local_manifests/gtelwifi.xml`：裝置相關倉庫清單（見下）。
-- `patches/<子倉庫路徑>/`：各子倉庫 `gtelwifi-go` 分支相對上游的修改，以 `git format-patch m/lineage-16.0..gtelwifi-go` 匯出（`device/samsung/gtelwifi` 3 個、`device/samsung/scx35-common` 2 個、`frameworks/opt/net/wifi` 1 個）。從零重建時：依「原始碼基底」`repo init`、放入 local manifest、`repo sync` 後，在各子倉庫執行 `repo start gtelwifi-go .` 與 `git am <根目錄>/patches/<子倉庫路徑>/*.patch`。子倉庫修改後需重新匯出 patch。
+- `patches/<子倉庫路徑>/`：各子倉庫 `gtelwifi-go` 分支相對上游的修改，以 `git format-patch m/lineage-16.0..gtelwifi-go` 匯出（`device/samsung/gtelwifi` 3 個、`device/samsung/scx35-common` 2 個、`frameworks/opt/net/wifi` 1 個）。`carunit` 分支的 `patches/` 改以 `m/lineage-16.0..carunit` 匯出（`device/samsung/gtelwifi` 5 個、`device/samsung/scx35-common` 3 個），另含 `kernel/samsung/gtel3g` 1 個（以 `d31c4fb3..carunit` 匯出），重建時這些子倉庫改用 `repo start carunit .`。從零重建時：依「原始碼基底」`repo init`、放入 local manifest、`repo sync` 後，在各子倉庫執行 `repo start gtelwifi-go .` 與 `git am <根目錄>/patches/<子倉庫路徑>/*.patch`。子倉庫修改後需重新匯出 patch。
 
 ## 原始碼基底
 - `repo init -u https://github.com/LineageOS/android.git -b lineage-16.0 --depth=1`（Android 9，AOSP tag `android-9.0.0_r46`）。
 - 編譯目標 `lineage_gtelwifi-userdebug`，產物為 `make bacon` 的刷機包。`vendor/lineage/bootanimation/Android.mk` 在 kati 階段要求主機有 ImageMagick（`mogrify`），缺少時直接中止。
 - `vendor/lineage/config/BoardConfigKernel.mk` 對內核編譯加上 `-j$(nproc)`（設備樹無法覆寫），編譯前需 `export OMP_NUM_THREADS=6` 讓 `nproc` 回報 6，維持 `-j6` 上限。
 - 子倉庫的修改放在 `repo start` 建立的 `gtelwifi-go` 分支（`device/samsung/gtelwifi`、`device/samsung/scx35-common`、`frameworks/opt/net/wifi`），避免 `repo sync` 覆蓋。
-- 車機版：本倉庫與 `device/samsung/gtelwifi` 另有 `carunit` 分支（從 `gtelwifi-go` 分出），內容見「記憶體 / 輕量化策略」的車機版段落；`master` / `gtelwifi-go` 維持一般平板版。
+- 車機版：本倉庫與 `device/samsung/gtelwifi`、`device/samsung/scx35-common` 另有 `carunit` 分支（從 `gtelwifi-go` 分出），`kernel/samsung/gtel3g` 的 `carunit` 分支從上游 `d31c4fb3` 分出，內容見「記憶體 / 輕量化策略」的車機版段落；`master` / `gtelwifi-go` 維持一般平板版。
 - `vendorsetup.sh` 在 `source build/envsetup.sh` 時會把設備樹 `patches/` 直接套用到 `frameworks/base`、`packages/providers/MediaProvider` 工作目錄（未 commit，屬上游設計，勿提交）。
 - `external/chromium-webview/prebuilt/*` 以 Git LFS 存放 `webview.apk`，容器須安裝 `git-lfs`；只對 `arm` 執行過 `git lfs pull`（裝置為 32-bit ARM），其餘架構保留 LFS 指標檔。
 
@@ -51,6 +51,7 @@
   - `init.carunit.rc`（`/system/etc/init/`）：`sys.boot_completed=1` 後把 `ksm/run` 設為 0。
   - `ro.vendor.power.carunit=true`：電源 HAL（`device/samsung/scx35-common/power/power_scx35.c` 的 `set_interactive_floors()`，`power_init` 與 `power_set_interactive` 共用）亮屏時把 `cpuhotplug/cpu_num_min_limit` 設 4、`cpu0/cpufreq/scaling_min_freq` 設為 `cpuinfo_max_freq`（1.536GHz，四核共用 policy）、`/sys/power/gpufreq_min_limit` 設 512000（GPU 最高頻）；關屏恢復 1 核、`cpuinfo_min_freq`、`-1`。未設此屬性時維持一般版的 2 核 / 256000。必須由 HAL 寫入，因為 HAL 每次亮滅屏都會覆寫這些節點，寫在 init rc 會在第一次關屏後失效。實測：SPRD 熱插拔平常只留 1 核，CarPlay 影像圖層 13～20 fps、最長間隔 1～2 秒；4 核常駐後 25 fps、134 ms；再鎖 CPU/GPU 最低頻後超過 50 ms 的間隔由每 20 秒約 20 次降到 6～8 次，畫面持續變動時可達 48 fps、最長 70 ms（CarPlay 只在畫面變動時送幀，fps 隨內容浮動）。
   - `carunit/overlay`：SettingsProvider 預設視窗與轉場動畫 0.5 倍。
+  - 充電（`kernel/samsung/gtel3g/drivers/battery/smb358_charger.c`）：MUIC（sm5504）只看 D+/D−，USB-C 充電頭經 C 轉 Micro 線時 D+/D− 開路，被判為 SDP（`POWER_SUPPLY_TYPE_USB`），原廠讓 smb358 走 USB5 模式（`COMMAND_B=0x02`，硬體 500 mA）、dts 表輸入 550／充電 500 mA。`smb358_charger_function_control()` 對 USB 改用高電流模式（`0x03`），輸入與充電電流都設 `SMB358_SDP_CURRENT`（1500 mA）；AICL 仍開啟，來源電壓下垂時自動降流。dts 表的 USB 欄位不改，因為 SIOP 與 `BATT_TEST_CHARGE_CURRENT` 以它為下限；溫度與 swelling 降流路徑不受影響。
 - 畫面合成：CarPlay 時 `SurfaceView`（影像）與 DiPlay 視窗兩層都被 HWC 標為 Client，由 Mali-400 以 GLES 旋轉合成（面板原生 800×1280 直向）。`hardware/sprd/hwcomposer/sc8830` 編譯時啟用 GSP（`PROCESS_VIDEO_USE_GSP`）與 `OVERLAY_COMPOSER_GPU`，可設 `debug.hwc.info=1` 由 `SPRDHWComposer` log 看各層被拒絕的原因。CarPlay 時 DiPlay 視窗是蓋在影像上的全螢幕 RGB 圖層，而核心 GSP 驅動（`kernel/samsung/gtel3g/drivers/media/sprd_gsp/gsp_drv.c`）對 tshark（SC7730）回報 `blend_video_with_OSD=0`、`max_layer_cnt_with_video=1`，HWC 因此改走 OVC，又因非受保護影片（未定義 `SPRD_ALLOW_NONPROTECTED_OVC`）整組退回 SurfaceFlinger；影像解碼走硬體 `OMX.sprd.h264.decoder`。
 
 ## Wi-Fi / SoftAP
