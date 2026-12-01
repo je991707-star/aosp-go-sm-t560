@@ -1,7 +1,7 @@
 From 8e66f2b4e917a63a548001d4682321578227be62 Mon Sep 17 00:00:00 2001
 From: je991707-star <je.991707@gmail.com>
 Date: Tue, 1 Dec 2026 22:14:32 +0800
-Subject: [PATCH] smb358: charge SDP sources at 1.5 A in high-current mode
+Subject: [PATCH 1/2] smb358: charge SDP sources at 1.5 A in high-current mode
 
 USB-C chargers on a C-to-Micro cable leave D+/D- open and enumerate
 as SDP, capping the tablet at USB5 500 mA. AICL still backs off on
